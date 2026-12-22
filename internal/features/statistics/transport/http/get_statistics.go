@@ -78,7 +78,7 @@ func toDTOFromDomain(statistics domain.Statistics) GetStatisticsResponse {
 func getUserIDFromToQueryParams(r *http.Request) (*int, *time.Time, *time.Time, error) {
 	const (
 		userIDQueryParamKey = "user_id"
-		formQueryParamKey   = "form"
+		fromQueryParamKey   = "from"
 		toQueryParamKey     = "to"
 	)
 
@@ -87,7 +87,7 @@ func getUserIDFromToQueryParams(r *http.Request) (*int, *time.Time, *time.Time, 
 		return nil, nil, nil, fmt.Errorf("get `user_id` query param: %w", err)
 	}
 
-	from, err := core_http_request.GetDateQueryParam(r, formQueryParamKey)
+	from, err := core_http_request.GetDateQueryParam(r, fromQueryParamKey)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("get `from` query param: %w", err)
 	}

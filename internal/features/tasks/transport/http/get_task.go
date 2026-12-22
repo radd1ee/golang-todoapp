@@ -8,7 +8,7 @@ import (
 	core_http_response "github.com/radd1ee/golang-todoapp/internal/core/transport/http/response"
 )
 
-type GetTaskResonse TaskDTOResponse
+type GetTaskResponse TaskDTOResponse
 
 // GetTask godoc
 // @Summary     Получение задачи
@@ -46,7 +46,7 @@ func (h *TasksHTTPHandler) GetTask(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := GetTaskResonse(taskDTOFromDomain(taskDomain))
+	response := GetTaskResponse(taskDTOFromDomain(taskDomain))
 
 	responseHandler.JSONResponse(response, http.StatusOK)
 }
