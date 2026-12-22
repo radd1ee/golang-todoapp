@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golang Todo</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #fff; --ink: #1a1f27; --muted: #626c7a; --line: #dde2e9; --soft: #f4f6f9;
+    --accent: #2643c4; --on-accent: #fff; --danger: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161a20; --ink: #e6e9ef; --muted: #9aa3b2; --line: #2e3440; --soft: #1f252f;
+      --accent: #95a8ff; --on-accent: #12151c; --danger: #ff9389;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 16px 16px 120px; }
+  a { color: var(--accent); }
+
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0; font-size: 19px; }
+  nav { display: flex; gap: 20px; }
+  nav a { padding: 10px 0; margin-bottom: -1px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+  nav a[aria-current] { color: var(--ink); border-bottom-color: var(--accent); }
+  #swagger { margin-left: auto; font-size: 13px; }
+
+  form, .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+  .create { margin: 0 0 28px; }
+  .filters { justify-content: space-between; margin-bottom: 12px; }
+  label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
+  label.grow { flex: 1 1 220px; }
+  label.full { flex: 1 1 100%; }
+  label.check { flex: 1 1 100%; flex-direction: row; align-items: center; gap: 8px; }
+  input, select, textarea, button { min-height: 36px; max-width: 100%; padding: 6px 10px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  textarea { resize: vertical; }
+  input[type=number] { width: 90px; }
+  input[type=checkbox] { flex: none; width: 18px; height: 18px; min-height: 0; margin: 3px 0 0; accent-color: var(--accent); cursor: pointer; }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  button.link { min-height: 0; padding: 2px 6px; border: 0; background: none; color: var(--accent); font-size: 13px; }
+  button.link.danger { color: var(--danger); }
+  button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  li form { flex: 1; }
+  li.empty { color: var(--muted); }
+  .body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .title { font-weight: 600; }
+  .desc { white-space: pre-wrap; }
+  .meta { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 13px; color: var(--muted); }
+  .done .title { font-weight: 400; color: var(--muted); text-decoration: line-through; }
+  .actions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; }
+  .found:not(:empty) { margin-bottom: 16px; padding: 0 12px; background: var(--soft); border-radius: 8px; }
+  .found li { border: 0; }
+  .pager { display: flex; align-items: center; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+
+  dl { display: grid; grid-template-columns: 1fr auto; margin: 0; }
+  dt, dd { margin: 0; padding: 12px 0; border-top: 1px solid var(--line); }
+  dd { font-size: 20px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+
+  footer { position: fixed; inset: auto 0 0; background: var(--bg); border-top: 1px solid var(--line); }
+  footer > div { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+  footer .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 8px; }
+  footer.error { border-top: 2px solid var(--danger); }
+  footer.error #status { color: var(--danger); }
+  #status { min-width: 0; max-height: 6em; overflow: auto; overflow-wrap: anywhere; font-size: 13px; }
+  #toggle { flex: none; font-size: 13px; }
+  #journal { max-height: 45vh; overflow: auto; }
+  summary { padding: 6px 0; font-size: 13px; cursor: pointer; overflow-wrap: anywhere; }
+  pre { margin: 0 0 8px; padding: 10px; background: var(--soft); border-radius: 6px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  @media (max-width: 560px) {
+    li { flex-wrap: wrap; }
+    .body { flex-basis: calc(100% - 40px); }
+    .actions { width: 100%; justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Golang Todo</h1>
+    <nav>
+      <a href="#tasks">Задачи</a>
+      <a href="#users">Пользователи</a>
+      <a href="#stats">Статистика</a>
+    </nav>
+    <a id="swagger" target="_blank" rel="noopener">Swagger</a>
+  </header>
+
+  <section id="view-tasks" hidden>
+    <p class="no-users" hidden>Сначала <a href="#users">добавьте пользователя</a>: у каждой задачи есть автор.</p>
+    <form class="create">
+      <label class="grow">Новая задача <input name="title" required maxlength="100" placeholder="Что нужно сделать"></label>
+      <label>Автор <select name="author_user_id" data-users="Выберите автора" required></select></label>
+      <label class="full">Описание, если нужно <textarea name="description" rows="2" maxlength="1000"></textarea></label>
+      <button class="primary">Добавить задачу</button>
+    </form>
+    <div class="filters">
+      <label>Чьи задачи <select class="author" data-users="Все авторы"></select></label>
+      <label>На странице
+        <select class="limit"><option>5</option><option selected>10</option><option>25</option><option>50</option><option value="">все</option></select>
+      </label>
+      <form class="find"><label>ID задачи <input type="number" min="1" required></label><button>Открыть</button></form>
+    </div>
+    <ul class="found"></ul>
+    <ul class="list"></ul>
+    <div class="pager"><button type="button">Назад</button><span></span><button type="button">Вперёд</button></div>
+  </section>
+
+  <section id="view-users" hidden>
+    <form class="create">
+      <label class="grow">ФИО нового пользователя <input name="full_name" required minlength="3" maxlength="100"></label>
+      <label>Телефон, если есть <input name="phone_number" type="tel" pattern="\+[0-9]{9,14}" title="Знак + и от 9 до 14 цифр" placeholder="+79998887766"></label>
+      <button class="primary">Добавить пользователя</button>
+    </form>
+    <div class="filters">
+      <label>На странице
+        <select class="limit"><option>5</option><option selected>10</option><option>25</option><option>50</option><option value="">все</option></select>
+      </label>
+      <form class="find"><label>ID пользователя <input type="number" min="1" required></label><button>Открыть</button></form>
+    </div>
+    <ul class="found"></ul>
+    <ul class="list"></ul>
+    <div class="pager"><button type="button">Назад</button><span></span><button type="button">Вперёд</button></div>
+  </section>
+
+  <section id="view-stats" hidden>
+    <form class="create" id="stats-form">
+      <label>Чья статистика <select name="user_id" data-users="Вся система"></select></label>
+      <label>Задачи, созданные с <input name="from" type="date"></label>
+      <label>по (не включая) <input name="to" type="date"></label>
+      <button class="primary">Показать</button>
+      <button type="reset" class="link">Сбросить</button>
+    </form>
+    <dl>
+      <dt>Создано задач</dt><dd id="s-created">—</dd>
+      <dt>Выполнено задач</dt><dd id="s-completed">—</dd>
+      <dt>Процент выполнения</dt><dd id="s-rate">—</dd>
+      <dt>Среднее время выполнения</dt><dd id="s-time">—</dd>
+    </dl>
+    <p class="meta">Границы дат backend считает по UTC.</p>
+  </section>
+</main>
+
+<footer>
+  <div id="journal" hidden></div>
+  <div class="bar">
+    <span id="status" role="status">Запросов пока не было</span>
+    <button type="button" id="toggle" aria-expanded="false">Журнал запросов</button>
+  </div>
+</footer>
+
+<script>
+// Страницу отдаёт сам backend, поэтому путь относительный.
+// Если открыть её как файл, понадобится разрешить такой origin в CORS.
+const API = (location.protocol === 'file:' ? 'http://127.0.0.1:5050' : '') + '/api/v1';
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+function el(tag, props, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter(Boolean));
+  return node;
+}
+
+/* ---------- Запросы, статус и журнал ---------- */
+
+function say(text, isError = false) {
+  $('#status').textContent = text;
+  $('footer').classList.toggle('error', isError);
+}
+
+function journal(title, request, response) {
+  const parts = [];
+  if (request) parts.push('Запрос\n' + JSON.stringify(request, null, 2));
+  if (response !== '') parts.push('Ответ\n' + (typeof response === 'string' ? response : JSON.stringify(response, null, 2)));
+  $('#journal').prepend(el('details', {},
+    el('summary', { textContent: title }),
+    el('pre', { textContent: parts.join('\n\n') || 'Пустое тело' })));
+  $$('#journal > details').slice(30).forEach(entry => entry.remove());
+}
+
+async function api(method, path, body) {
+  let res;
+  try {
+    res = await fetch(API + path, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body && JSON.stringify(body),
+    });
+  } catch (cause) {
+    journal(`Нет ответа: ${method} ${path}`, body, String(cause));
+    throw new Error('Backend не отвечает. Проверьте, что он запущен и что страницу отдаёт он сам: иначе запросы блокирует CORS.');
+  }
+
+  const text = await res.text();
+  let data = text;
+  try { data = JSON.parse(text); } catch { /* пустое тело или не JSON */ }
+
+  const title = `${res.status} ${method} ${path}`;
+  journal(title, body, data);
+  say(title);
+
+  if (!res.ok) {
+    const detail = data?.error ?? text.trim();
+    throw Object.assign(new Error(`${title}: ${data?.message ?? 'ошибка'} (${detail})`), { status: res.status, detail });
+  }
+  return data;
+}
+
+// Любое действие пользователя: ошибка показывается в нижней строке.
+async function act(fn) {
+  try {
+    await fn();
+    return true;
+  } catch (error) {
+    let text = error.message;
+    if (/foreign key/i.test(error.detail)) text = 'Нельзя удалить пользователя, пока у него есть задачи. ' + text;
+    if (error.status === 409) text = 'Запись успели изменить, откройте её заново. ' + text;
+    say(text, true);
+    return false;
+  }
+}
+
+function onSubmit(form, handler) {
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = event.submitter ?? $('button', form);
+    button.disabled = true;
+    await act(handler);
+    button.disabled = false;
+  });
+}
+
+const action = (label, handler, extra = '') =>
+  el('button', { type: 'button', className: `link ${extra}`, textContent: label, onclick: () => act(handler) });
+
+/* ---------- Общая логика списков: пагинация, открытие по ID, удаление ---------- */
+
+function makeList(name, row, emptyText, filters = () => ({})) {
+  const view = $(`#view-${name}`);
+  const limit = $('.limit', view);
+  const list = $('.list', view);
+  const found = $('.found', view);
+  const [prev, next] = $$('.pager button', view);
+  let offset = 0;
+  let openedId = null;
+
+  // GET /{name}?limit=&offset=
+  async function load() {
+    const query = new URLSearchParams(filters());
+    if (limit.value) query.set('limit', limit.value);
+    if (offset) query.set('offset', offset);
+    const search = query.toString();
+    const items = await api('GET', `/${name}` + (search && `?${search}`));
+
+    list.replaceChildren(...items.map(item => row(item)));
+    if (!items.length) list.append(el('li', { className: 'empty', textContent: offset ? 'Дальше записей нет.' : emptyText }));
+    prev.disabled = offset === 0;
+    next.disabled = !limit.value || items.length < Number(limit.value);
+    $('.pager span', view).textContent = items.length ? `${offset + 1}–${offset + items.length}` : '';
+  }
+
+  // GET /{name}/{id}
+  async function open(id) {
+    openedId = null;
+    found.replaceChildren();
+    if (!id) return;
+    const item = await api('GET', `/${name}/${id}`);
+    openedId = id;
+    found.replaceChildren(row(item, true));
+  }
+
+  async function refresh() {
+    await load();
+    await open(openedId);
+  }
+
+  const has = id => $$('li', list).some(li => li.dataset.id === String(id));
+
+  // DELETE /{name}/{id}
+  async function remove(id, question) {
+    if (!confirm(question)) return false;
+    await api('DELETE', `/${name}/${id}`);
+    if (openedId === id) openedId = null;
+    if (offset && has(id) && $$('li', list).length === 1) offset = Math.max(0, offset - Number(limit.value));
+    await refresh();
+    say('Удалено');
+    return true;
+  }
+
+  const reset = () => { offset = 0; };
+  limit.onchange = () => act(() => { reset(); return refresh(); });
+  prev.onclick = () => act(() => { offset = Math.max(0, offset - Number(limit.value)); return load(); });
+  next.onclick = () => act(() => { offset += Number(limit.value); return load(); });
+  onSubmit($('.find', view), () => open(Number($('.find input', view).value)));
+
+  return { refresh, open, has, remove, reset };
+}
+
+// Форма редактирования на месте строки. PATCH получает только изменённые поля:
+// повторная отправка completed=true перезаписала бы время выполнения.
+function showEditor(li, path, fields, changes, list) {
+  const form = el('form', {}, ...fields,
+    el('button', { className: 'primary', textContent: 'Сохранить' }),
+    el('button', { type: 'button', textContent: 'Отмена', onclick: () => act(list.refresh) }));
+  onSubmit(form, async () => {
+    const patch = changes();
+    if (!Object.keys(patch).length) {
+      await list.refresh();
+      return say('Ничего не изменено');
+    }
+    await api('PATCH', path, patch);
+    if (path.startsWith('/users')) await loadUsers();
+    await list.refresh();
+    say('Изменения сохранены');
+  });
+  li.replaceChildren(form);
+  $('input, textarea', form).focus();
+}
+
+/* ---------- Задачи ---------- */
+
+// Go отдаёт до 9 знаков после секунды, Date надёжно понимает 3.
+const formatDate = iso => new Date(iso.replace(/(\.\d{3})\d+/, '$1'))
+  .toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' });
+
+function taskRow(task, opened) {
+  const done = el('input', { type: 'checkbox', checked: task.completed, ariaLabel: `Задача выполнена: ${task.title}` });
+  done.onchange = async () => {
+    const ok = await act(async () => {
+      await api('PATCH', `/tasks/${task.id}`, { completed: done.checked });
+      await tasks.refresh();
+      say(done.checked ? 'Задача выполнена' : 'Задача снова открыта');
+    });
+    if (!ok) done.checked = task.completed;
+  };
+
+  const li = el('li', { className: task.completed ? 'done' : '' });
+  li.dataset.id = task.id;
+  li.append(
+    done,
+    el('div', { className: 'body' },
+      el('div', { className: 'title', textContent: task.title }),
+      task.description && el('div', { className: 'desc', textContent: task.description }),
+      el('div', { className: 'meta' },
+        el('span', { textContent: users.get(task.author_user_id)?.full_name ?? `пользователь ${task.author_user_id}` }),
+        el('span', { textContent: `создана ${formatDate(task.created_at)}` }),
+        task.completed_at && el('span', { textContent: `выполнена ${formatDate(task.completed_at)}` }),
+        el('span', { textContent: `ID ${task.id}, версия ${task.version}` }))),
+    el('div', { className: 'actions' },
+      action('Изменить', () => editTask(li, task.id)),
+      action('Удалить', () => tasks.remove(task.id, `Удалить задачу «${task.title}»?`), 'danger'),
+      opened && action('Скрыть', () => tasks.open(null))));
+  return li;
+}
+
+async function editTask(li, id) {
+  const task = await api('GET', `/tasks/${id}`);
+  const title = el('input', { required: true, maxLength: 100, defaultValue: task.title });
+  const description = el('textarea', { rows: 3, maxLength: 1000, defaultValue: task.description ?? '' });
+  const completed = el('input', { type: 'checkbox', defaultChecked: task.completed });
+
+  showEditor(li, `/tasks/${id}`, [
+    el('label', { className: 'full' }, 'Заголовок', title),
+    el('label', { className: 'full' }, 'Описание (пустое поле удалит его)', description),
+    el('label', { className: 'check' }, completed, 'Выполнена'),
+  ], () => ({
+    ...(title.value !== title.defaultValue && { title: title.value.trim() }),
+    ...(description.value !== description.defaultValue && { description: description.value.trim() || null }),
+    ...(completed.checked !== completed.defaultChecked && { completed: completed.checked }),
+  }), tasks);
+}
+
+/* ---------- Пользователи ---------- */
+
+let users = new Map();
+
+// Все пользователи нужны для выпадающих списков и имён авторов.
+async function loadUsers() {
+  users = new Map((await api('GET', '/users')).map(user => [user.id, user]));
+  $$('select[data-users]').forEach(select => {
+    const selected = select.value;
+    select.replaceChildren(
+      new Option(select.dataset.users, ''),
+      ...[...users.values()].map(user => new Option(`${user.full_name} (ID ${user.id})`, user.id)));
+    select.value = users.has(Number(selected)) ? selected : '';
+  });
+  $('.no-users').hidden = users.size > 0;
+}
+
+function showFor(view, userId) {
+  if (view === 'tasks') {
+    $('#view-tasks .author').value = userId;
+    tasks.reset();
+  } else {
+    $('#stats-form [name=user_id]').value = userId;
+  }
+  location.hash = view;
+}
+
+function userRow(user, opened) {
+  const li = el('li', {});
+  li.dataset.id = user.id;
+  li.append(
+    el('div', { className: 'body' },
+      el('div', { className: 'title', textContent: user.full_name }),
+      el('div', { className: 'meta' },
+        el('span', { textContent: user.phone_number ?? 'телефон не указан' }),
+        el('span', { textContent: `ID ${user.id}, версия ${user.version}` }))),
+    el('div', { className: 'actions' },
+      action('Задачи', () => showFor('tasks', user.id)),
+      action('Статистика', () => showFor('stats', user.id)),
+      action('Изменить', () => editUser(li, user.id)),
+      action('Удалить', async () => {
+        if (!await people.remove(user.id, `Удалить пользователя «${user.full_name}»?`)) return;
+        await loadUsers();
+        say('Пользователь удалён');
+      }, 'danger'),
+      opened && action('Скрыть', () => people.open(null))));
+  return li;
+}
+
+async function editUser(li, id) {
+  const user = await api('GET', `/users/${id}`);
+  const name = el('input', { required: true, minLength: 3, maxLength: 100, defaultValue: user.full_name });
+  const phone = el('input', { type: 'tel', pattern: '\\+[0-9]{9,14}', title: 'Знак + и от 9 до 14 цифр', defaultValue: user.phone_number ?? '' });
+
+  showEditor(li, `/users/${id}`, [
+    el('label', { className: 'grow' }, 'ФИО', name),
+    el('label', {}, 'Телефон (пустое поле удалит его)', phone),
+  ], () => ({
+    ...(name.value !== name.defaultValue && { full_name: name.value.trim() }),
+    ...(phone.value !== phone.defaultValue && { phone_number: phone.value.trim() || null }),
+  }), people);
+}
+
+/* ---------- Списки и формы создания ---------- */
+
+const tasks = makeList('tasks', taskRow, 'Задач пока нет.', () => {
+  const author = $('#view-tasks .author').value;
+  return author ? { user_id: author } : {};   // GET /tasks?user_id=
+});
+const people = makeList('users', userRow, 'Пользователей пока нет.');
+
+$('#view-tasks .author').onchange = () => act(() => { tasks.reset(); return tasks.refresh(); });
+
+const taskForm = $('#view-tasks .create');
+onSubmit(taskForm, async () => {
+  const data = Object.fromEntries(new FormData(taskForm));
+  const task = await api('POST', '/tasks', {
+    title: data.title.trim(),
+    description: data.description.trim() || null,
+    author_user_id: Number(data.author_user_id),
+  });
+  taskForm.reset();
+  taskForm.elements.author_user_id.value = data.author_user_id;
+  await tasks.refresh();
+  if (!tasks.has(task.id)) await tasks.open(task.id);   // список отсортирован по ID, новая может быть не на этой странице
+  say(`Задача добавлена, ID ${task.id}`);
+});
+
+const userForm = $('#view-users .create');
+onSubmit(userForm, async () => {
+  const data = Object.fromEntries(new FormData(userForm));
+  const user = await api('POST', '/users', {
+    full_name: data.full_name.trim(),
+    phone_number: data.phone_number.trim() || null,
+  });
+  userForm.reset();
+  await loadUsers();
+  await people.refresh();
+  if (!people.has(user.id)) await people.open(user.id);
+  say(`Пользователь добавлен, ID ${user.id}`);
+});
+
+/* ---------- Статистика ---------- */
+
+// "1h2m3.5s" → "1 ч 2 мин 3 с"
+function formatDuration(value) {
+  if (!value) return '—';
+  const seconds = { h: 3600, m: 60, s: 1, ms: 0.001 };
+  let total = 0;
+  for (const [, amount, unit] of value.matchAll(/([\d.]+)(h|ms|m|s)/g)) total += amount * seconds[unit];
+  if (total < 1) return 'меньше секунды';
+  return [[86400, 'д'], [3600, 'ч'], [60, 'мин'], [1, 'с']].map(([size, label]) => {
+    const count = Math.floor(total / size);
+    total -= count * size;
+    return count && `${count} ${label}`;
+  }).filter(Boolean).join(' ');
+}
+
+// GET /statistics?user_id=&from=&to=
+async function loadStats() {
+  const { user_id, from, to } = Object.fromEntries(new FormData($('#stats-form')));
+  const query = new URLSearchParams();
+  if (user_id) query.set('user_id', user_id);
+  // Backend читает начало периода из параметра "form" (опечатка в get_statistics.go).
+  // Шлём оба имени: после исправления опечатки query.set('form', ...) можно убрать.
+  if (from) { query.set('from', from); query.set('form', from); }
+  if (to) query.set('to', to);
+  const search = query.toString();
+  const stats = await api('GET', '/statistics' + (search && `?${search}`));
+
+  $('#s-created').textContent = stats.tasks_created;
+  $('#s-completed').textContent = stats.tasks_completed;
+  $('#s-rate').textContent = stats.tasks_completed_rate === null ? '—' : `${+stats.tasks_completed_rate.toFixed(1)}%`;
+  $('#s-time').textContent = formatDuration(stats.tasks_average_completion_time);
+}
+
+onSubmit($('#stats-form'), loadStats);
+$('#stats-form').onreset = () => setTimeout(() => act(loadStats));
+
+/* ---------- Навигация и запуск ---------- */
+
+function route() {
+  const hash = location.hash.slice(1);
+  const view = ['tasks', 'users', 'stats'].includes(hash) ? hash : 'tasks';
+  $$('section').forEach(section => { section.hidden = section.id !== `view-${view}`; });
+  $$('nav a').forEach(link => link.hash === `#${view}`
+    ? link.setAttribute('aria-current', 'page')
+    : link.removeAttribute('aria-current'));
+  act({ tasks: tasks.refresh, users: people.refresh, stats: loadStats }[view]);
+}
+
+$('#toggle').onclick = () => {
+  const box = $('#journal');
+  box.hidden = !box.hidden;
+  $('#toggle').setAttribute('aria-expanded', String(!box.hidden));
+};
+
+$('#swagger').href = API.replace('/api/v1', '/swagger/');
+window.addEventListener('hashchange', route);
+act(loadUsers).then(route);
+</script>
+</body>
+</html>

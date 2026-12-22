@@ -9,7 +9,7 @@ import (
 	core_http_response "github.com/radd1ee/golang-todoapp/internal/core/transport/http/response"
 )
 
-type GerUsersResponse []UserDTOResponse
+type GetUsersResponse []UserDTOResponse
 
 // GetUsers godoc
 // @Summary     Список пользователей
@@ -47,7 +47,7 @@ func (h *UsersHTTPHandler) GetUsers(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := GerUsersResponse(usersDTOFromDomains(userDomains))
+	response := GetUsersResponse(usersDTOFromDomains(userDomains))
 
 	responseHandler.JSONResponse(response, http.StatusOK)
 }

@@ -47,7 +47,7 @@ type PatchTaskRequest struct {
 	Completed   core_http_types.Nullable[bool]   `json:"completed"   swaggertype:"boolean"`
 }
 
-type PatchUserResponse TaskDTOResponse
+type PatchTaskResponse TaskDTOResponse
 
 // PatchTask godoc
 // @Summary     Обновить задачу
@@ -105,7 +105,7 @@ func (h *TasksHTTPHandler) PatchTask(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := PatchUserResponse(taskDTOFromDomain(taskDomain))
+	response := PatchTaskResponse(taskDTOFromDomain(taskDomain))
 
 	responseHandler.JSONResponse(response, http.StatusOK)
 }
